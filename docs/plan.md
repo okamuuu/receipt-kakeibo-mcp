@@ -1,24 +1,22 @@
 # 実装の計画
 
-最小構成を段階1〜6に分けて進める。各段階はさらに小さく分け、動かして確かめてからコミットする。
+AgentCore Gateway を試すための練習用のプロジェクト。段階に分け、各段階はさらに小さく分けて、動かして確かめてからコミットする。
 
 | 段階 | 内容 | 状況 |
 |---|---|---|
 | 1 | ひな形（uv、ruff、pytest、mypy、CI） | 済 |
 | 2 | モデル・上限・集計・service | 済 |
 | 3 | DynamoDB のリポジトリ | 済 |
-| 4 | MCP サーバーと AWS の環境（CDK で DynamoDB → Lambda → AgentCore Gateway と Cognito の順に作る） | 進行中 |
-| 5 | 本番の準備と監視（開発中だけの設定を戻す。中身は要見直し） | |
-| 6 | Claude のコネクタにつなぐ | |
+| 4 | MCP サーバーと AWS の環境（CDK で DynamoDB → AgentCore Gateway、Lambda、Cognito の順に作る） | 済（2026-11-23 で一区切り） |
 
 ## 環境の分け方
 
 | 用途 | 使うもの |
 |---|---|
 | 単体テスト | moto（AWS をメモリ上でまねる） |
-| 開発・本番 | 本物の AWS の `ReceiptKakeibo` スタック1つ |
+| 動かして試す | 本物の AWS の `ReceiptKakeibo` スタック1つ |
 
-- dev と prod には分けない（2026-11-22 に決めた）。個人で使う家計簿で、スタックが2つになる手間に見合わないため。必要になったら dev を足す
+- dev と prod には分けない（2026-11-22 に決めた）。練習用なので、スタックが2つになる手間に見合わないため
 - LocalStack や DynamoDB Local は使わない。オンデマンドの DynamoDB なら個人の利用量でほぼ料金がかからず、まね物と本物の違いに悩まされないため
 - 最初に AWS Budgets で予算のアラートを設定する。Cognito などの料金の条件は、作る前に公式の料金ページで確かめる
 
@@ -33,16 +31,16 @@
 | 4-5 | 残りのツールを1つずつ足し、`instructions` を書く | 済 |
 | 4-6 | レシートに購入時刻を足して保存する | 済 |
 | 4-7 | CDK で DynamoDB のスタックを作り、ローカルの MCP サーバーからつなぐ | 済 |
-| 4-8 | 家計簿のツールを Lambda ターゲットとして AgentCore Gateway の後ろに置き、Cognito（Google）でログインし、`sub` を `Caller` にする | 実装済・デプロイ待ち |
+| 4-8 | 家計簿のツールを Lambda ターゲットとして AgentCore Gateway の後ろに置き、Cognito でログインし、`sub` を `Caller` にする | 済 |
 
-HelloGateway の試しの結果を受けて、もとの 4-8〜4-11（HTTP の MCP サーバーを Lambda に載せる → Gateway と Cognito → `sub` → Google）を 4-8 にまとめた。詳しくは「本番の構成」。
+HelloGateway の試しの結果を受けて、もとの 4-8〜4-11（HTTP の MCP サーバーを Lambda に載せる → Gateway と Cognito → `sub` → Google）を 4-8 にまとめた。詳しくは「家計簿のスタックの構成」。
 
 **全体の形**
 
 ```
 Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（lambda_handler.py）──▶ DynamoDB
                   ↑        │
-   Cognito（Google）でログイン └─ インターセプター（interceptor.py）がトークンの sub をヘッダーに入れる
+       Cognito でログイン └─ インターセプター（interceptor.py）がトークンの sub をヘッダーに入れる
 ```
 
 **決めたこと（2026-11-22）**
@@ -64,7 +62,7 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（lambda_handler.py
 
 ## AgentCore Gateway の試し（HelloGateway スタック）
 
-本番の前に、hello world を返すだけの小さな構成で AgentCore Gateway を試す。`ReceiptKakeibo` とは別のスタックにして、終わったら `npx cdk destroy HelloGateway` で丸ごと消す。
+家計簿のツールを載せる前に、hello world を返すだけの小さな構成で AgentCore Gateway を試す。`ReceiptKakeibo` とは別のスタックにして、終わったら `npx cdk destroy HelloGateway` で丸ごと消す。
 
 ```
 Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（src/receipt_kakeibo/hello.py。hello world を返すだけ）
@@ -75,9 +73,10 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（src/receipt_kakei
 | 1 | 認証なしで、Claude Code から `hello` を呼んで hello world が返るか確かめる | 済（2026-11-22） |
 | 2 | Cognito のユーザープールを作り、Gateway の入口に設定する（メールとパスワードでログイン） | 済（2026-11-22） |
 | 3 | Google の OAuth クライアントを作り、Cognito に Google ログインを足す | 済（2026-11-22） |
-| 4 | Claude Code から Google でログインして、`hello` が返るか確かめる | 次 |
+| 4 | Claude Code から Google でログインして、`hello` が返るか確かめる | 済（2026-11-23） |
+| 5 | Google ログインをやめ、メールとパスワードだけに戻す | 済（2026-11-23） |
 
-2〜4 の順番は AWS の AI の案（Cognito → Google → Gateway の設定 → Claude から確かめる）をもとにした。Lambda は変えなくていい。
+5 は、外に頼るもの（Google Cloud、Secrets Manager）を減らすため。2〜4 の順番は AWS の AI の案（Cognito → Google → Gateway の設定 → Claude から確かめる）をもとにした。Lambda は変えなくていい。
 
 **1 で確かめたこと**
 - CDK は `aws-cdk-lib/aws-bedrockagentcore` の正式版の部品で書ける（`Gateway`、`addLambdaTarget`、`ToolSchema.fromInline`）。入口の認証なしは `GatewayAuthorizer.withNoAuth()`
@@ -104,7 +103,7 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（src/receipt_kakei
 
 **3 で確かめたこと**
 - Google Cloud のプロジェクトは `personal-mcp`（家計簿以外のツールも足すかもしれないので、広い名前にした）。同意画面は外部・テスト中で、テストユーザーに自分の Gmail を足した
-- OAuth クライアントはウェブ アプリケーション。リダイレクト URI は Cognito のドメインの `/oauth2/idpresponse`（Google はログインの結果を Cognito に返す）。本番で別の Cognito を作ったら、同じクライアントに URI を1行足せばいい
+- OAuth クライアントはウェブ アプリケーション。リダイレクト URI は Cognito のドメインの `/oauth2/idpresponse`（Google はログインの結果を Cognito に返す）。別の Cognito を作ったら、同じクライアントに URI を1行足せばいい
 - クライアント ID は秘密ではないので CDK のコードに書く（`GOOGLE_OAUTH_CLIENT_ID`）
 - クライアントシークレットは Secrets Manager の `personal-mcp/google-oauth-client-secret` に、コンソールで手で作った（キー/値で `client_id` と `client_secret`）。スタックの外なので `cdk destroy` で消えない。月 0.40 USD
 - CDK は `UserPoolIdentityProviderGoogle` で Google を足し、アプリクライアントの `supportedIdentityProviders` に `GOOGLE` を足した（メールとパスワードも残している）
@@ -112,16 +111,19 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（src/receipt_kakei
   - `Secret.fromSecretNameV2()` は末尾の6文字のない ARN で参照するので、CloudFormation がシークレットを見つけられなかった。`SecretValue.secretsManager(<名前>)` で名前で参照する
   - キー/値で保存したシークレットは、中身が1本の JSON の文字列になる。キーを指定しないと JSON 全体が Google に送られて `invalid_client` になる。`jsonField: 'client_secret'` でキーを指定する
   - シークレットの値はデプロイのときに一度だけ読まれる。値を直しただけでは Cognito に反映されない（テンプレートが変わるデプロイが要る）
+  - スタックを削除するときも、CloudFormation は動的参照を読みにいく。シークレットを先に消したら `cdk destroy` が失敗した。シークレットは、参照するスタックを全部消してから消す
 - 確かめ方: シークレットウィンドウで `<Cognito のドメイン>/oauth2/authorize?...&identity_provider=Google` を開くと、Cognito の画面を飛ばして Google のログイン画面に行く。最後に `http://localhost:8080/callback?code=...` になれば成功。Cognito に `Google_<数字>` のユーザー（状態 `EXTERNAL_PROVIDER`）ができる
 
 **4 で気をつけること**
 - ふだんのブラウザに、メールとパスワードでログインした Cognito のセッションが残っていて、Claude Code からログインすると Google の画面を飛ばしてしまう。ブラウザの Cognito のログイン状態を消すか、メールとパスワードのユーザーを消してから試す
 
-**わかったことから見えた本番の形**
-- 本番も Lambda ターゲットにする方向（MCP の仕組みは Gateway に任せる）。ハンドラーはツール名の `___` の後ろを見て service を呼び、`event` を引数として渡す
+**わかったことから見えた家計簿のスタックの形**
+- 家計簿のツールも Lambda ターゲットにする（MCP の仕組みは Gateway に任せる）。ハンドラーはツール名の `___` の後ろを見て service を呼び、`event` を引数として渡す
 - ローカルで Claude Code から試すときは、今の `server.py`（stdio）を Gateway の代わりに使う
 
-## 本番の構成（4-8。2026-11-23 に実装）
+## 家計簿のスタックの構成（4-8。2026-11-23 に実装）
+
+ログインした人を Lambda に届ける仕組みは、[learning/agentcore-gateway-identity.md](learning/agentcore-gateway-identity.md) に詳しく書いた。
 
 **Python（`src/receipt_kakeibo/`）**
 | ファイル | 役割 |
@@ -137,17 +139,17 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（src/receipt_kakei
 - ツールの業務上のエラーは `{"error": "..."}` で返す（Lambda ターゲットのエラーの返し方は、ドキュメントに書かれていなかった）
 
 **CDK（`infra/lib/infra-stack.ts`、`infra/lib/kakeibo-tools.ts`）**
-- `ReceiptKakeibo` スタックに、ツールの Lambda、インターセプターの Lambda、Cognito（Lite、Google だけ）、Gateway を足した
+- `ReceiptKakeibo` スタックに、ツールの Lambda、インターセプターの Lambda、Cognito（Lite、メールとパスワード）、Gateway を足した
 - ツールのスキーマは `kakeibo-tools.ts` に手で書いた。Gateway のスキーマには日付の形式がないので、説明文に書いた。ツール名は `kakeibo___<tool>` になる
 - `x-user-sub` をターゲットに通す設定（`MetadataConfiguration.AllowedRequestHeaders`）は、L2 の部品にないので L1（`CfnGatewayTarget`）で書いた
 - コールバックは `http://localhost:8080/callback`（Claude Code）と `https://claude.ai/api/mcp/auth_callback`（claude.ai のカスタムコネクタ）
-- Cognito のドメインは `receipt-kakeibo-4m8t2w`。Google の OAuth クライアントに、このドメインの `/oauth2/idpresponse` をリダイレクト URI として足す必要がある
+- Cognito のドメインは `receipt-kakeibo-4m8t2w`
 
 **デプロイと確認の手順**
-1. Google Cloud Console で、OAuth クライアントのリダイレクト URI に `https://receipt-kakeibo-4m8t2w.auth.ap-northeast-1.amazoncognito.com/oauth2/idpresponse` を足し、JavaScript 生成元に `https://receipt-kakeibo-4m8t2w.auth.ap-northeast-1.amazoncognito.com` を足す
-2. `infra/` で `npx cdk deploy ReceiptKakeibo`
+1. `infra/` で `npx cdk deploy ReceiptKakeibo`
+2. `EMAIL=<メールアドレス> STACK=ReceiptKakeibo scripts/create-test-user.sh` でユーザーを作る
 3. 出力の `GatewayUrl`、`ClientId`、`UserPoolId` で、Claude Code に登録する（HelloGateway と同じ `claude mcp add-json`）
-4. `/mcp` で Google でログインし、`get_usage` と `create_receipt` を呼ぶ
+4. `/mcp` でログインし、`get_usage` と `create_receipt` を呼ぶ
 5. CloudWatch Logs で、インターセプターとツールの Lambda が動いたか、`x-user-sub` が届いたかを見る
 
 **デプロイして確かめたこと（2026-11-23）**

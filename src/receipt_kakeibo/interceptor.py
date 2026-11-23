@@ -2,8 +2,8 @@
 
 The gateway gives this function the request headers (passRequestHeaders) and the JSON-RPC body.
 It reads `sub` from the bearer token and returns the request with USER_HEADER set, which the
-target allowlists. A header set here overrides one the client sent, so clients cannot pick
-another user.
+target allowlists. A header set here overrides one the client sent, so the user always comes
+from the token.
 
 The token's signature is not checked here: the gateway validates the same token against
 Cognito before calling the target, so a forged token never reaches the target.

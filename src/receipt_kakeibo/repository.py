@@ -1,6 +1,6 @@
 """保存先のインターフェースと、メモリ上の実装。
 
-本番では dynamodb.py の実装を使う。メモリ上の実装は単体テストとローカルでの動作確認に使う。
+AWS とローカルの MCP サーバーでは dynamodb.py の実装を使う。メモリ上の実装は単体テストに使う。
 """
 
 from collections import defaultdict

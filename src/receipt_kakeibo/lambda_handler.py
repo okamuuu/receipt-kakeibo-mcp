@@ -34,7 +34,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     tool_name = str(custom.get(TOOL_NAME_KEY, "")).split("___")[-1]
     user_sub = _propagated_headers(custom).get(USER_HEADER)
     if not user_sub:
-        # Never fall back to a shared user: data would mix between people
+        # Never fall back to a fixed user: do not read or write data for an unknown caller
         return {"error": "the signed-in user is unknown"}
     tool = tools.TOOLS.get(tool_name)
     if tool is None:

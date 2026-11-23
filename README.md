@@ -4,7 +4,7 @@
 
 AWS の上では、**Amazon Bedrock AgentCore Gateway** を MCP の入口にし、ツールの処理を Lambda で、データを DynamoDB で持ちます。ログインは Cognito（メールアドレスとパスワード）です。インフラはすべて AWS CDK（TypeScript）で書いています。
 
-> 個人の学習用のプロジェクトです。一区切りついたところで、作り方と知見を残しています。経緯と判断の記録は [docs/plan.md](docs/plan.md) にあります。
+> AgentCore Gateway を試すための練習用のプロジェクトです。一区切りついたところで、作り方と知見を残しています。経緯と判断の記録は [docs/plan.md](docs/plan.md) にあります。
 
 ## 構成
 
@@ -35,7 +35,7 @@ AgentCore Gateway ── Cognito（ログイン。トークンを確かめる）
 | `summarize_spending` | 期間の支出を月ごとに集計する |
 | `get_usage` | 今月の呼び出し回数と、保存しているレシートの数を、上限とあわせて返す |
 
-Gateway を通すと、ツール名の頭にターゲット名が付きます（`kakeibo___create_receipt`）。呼び出しは利用者ごとに月の上限があり（開発中は 30 回）、失敗した呼び出しも数えます。
+Gateway を通すと、ツール名の頭にターゲット名が付きます（`kakeibo___create_receipt`）。呼び出しは利用者ごとに月の上限があり（30 回）、失敗した呼び出しも数えます。
 
 ## ディレクトリ
 
@@ -58,6 +58,7 @@ infra/                AWS CDK（TypeScript）
   lib/hello-gateway-stack.ts HelloGateway スタック（試し用）
 scripts/create-test-user.sh Cognito にユーザーを作る
 docs/plan.md          計画、判断、つまずいたことの記録
+docs/learning/        学んだことの詳しい記録（MCP と Claude Code、Gateway で利用者を届ける仕組み）
 ```
 
 ## 開発
@@ -94,7 +95,7 @@ claude mcp add-json kakeibo-gateway '{"type":"http","url":"<GatewayUrl>","oauth"
 
 Claude Code で `/mcp` を開いて `kakeibo-gateway` を選ぶと、ブラウザで Cognito のログイン画面が開きます。
 
-後片付けは `npx cdk destroy ReceiptKakeibo` です。開発中の設定として、テーブル、ユーザープール、ロググループは `cdk destroy` で消えるようにしています（データも消えます）。
+後片付けは `npx cdk destroy ReceiptKakeibo` です。テーブル、ユーザープール、ロググループは `cdk destroy` で消えるようにしています（データも消えます）。
 
 ## 主な判断
 
@@ -103,14 +104,14 @@ Claude Code で `/mcp` を開いて `kakeibo-gateway` を選ぶと、ブラウ�
 | MCP の入口に AgentCore Gateway を使う | MCP のやりとりと、トークンの検証を任せられる。料金は 1,000 回の呼び出しで 0.005 USD |
 | Gateway の後ろは Lambda ターゲット | HTTP の MCP サーバーを自分で動かす仕組み（関数 URL など）が要らない |
 | Lambda は標準ライブラリと boto3 だけ | 依存をまとめる仕組みが要らず、`src/` をそのまま Lambda に上げられる |
-| ログインはメールアドレスとパスワード | サインアップを閉じ、ユーザーは開発者が作るので、自分以外はログインできない。Google ログインも試したが、外に頼るもの（Google Cloud、Secrets Manager）を減らすためにやめた |
-| 利用者がわからない呼び出しは断る | 共通の利用者に落とすと、人のデータが混ざるため |
+| ログインはメールアドレスとパスワード | サインアップを閉じ、ユーザーは `scripts/create-test-user.sh` で作る。Google ログインも試したが、外に頼るもの（Google Cloud、Secrets Manager）を減らすためにやめた |
+| 利用者がわからない呼び出しは断る | 誰のデータを読み書きするかわからないまま進めないため |
 | Cognito は Lite プラン | 新しいユーザープールは指定しないと Essentials になるので、明示している |
 
 ## 知見（つまずいたこと）
 
 - **Gateway の認証の種類は、作ったあとに変えられない**（`Authorizer type cannot be updated`）。CDK の ID を変えて作り直した
-- **Gateway から Lambda には、誰が呼んだかが届かない**。`context` に入るのはツール名や Gateway の ID だけ。REQUEST インターセプターでヘッダーを足し、ターゲットの `MetadataConfiguration.AllowedRequestHeaders` で許可する（CDK の L2 にないので L1 で書く）
+- **Gateway から Lambda には、誰が呼んだかが届かない**。`context` に入るのはツール名や Gateway の ID だけ。REQUEST インターセプターでヘッダーを足し、ターゲットの `MetadataConfiguration.AllowedRequestHeaders` で許可する（CDK の L2 にないので L1 で書く）。詳しくは [docs/learning/agentcore-gateway-identity.md](docs/learning/agentcore-gateway-identity.md)
 - **ツール名は `<ターゲット名>___<ツール名>` で届く**。Lambda は `___` の後ろを見て振り分ける
 - **Lambda の戻り値は、JSON の文字列としてテキストで Claude に届く**
 - **ブラウザで Gateway の URL を開くと Method Not Allowed**。MCP は POST で送るため
@@ -125,5 +126,4 @@ Claude Code で `/mcp` を開いて `kakeibo-gateway` を選ぶと、ブラウ�
 ## まだやっていないこと
 
 - claude.ai のカスタムコネクタからつなぐ（コールバック URL は Cognito に登録済み）
-- 本番向けの設定に戻す（`removalPolicy` を `RETAIN` に、呼び出しの上限を 300 回に）
 - Gateway のスキーマ（`infra/lib/kakeibo-tools.ts`）と Python のツールの食い違いを見つけるテスト
