@@ -24,6 +24,8 @@ class LineItem:
     def __post_init__(self) -> None:
         _require_text("name", self.name, MAX_ITEM_NAME_LENGTH)
         _require_amount("amount", self.amount, allow_negative=True)
+        if isinstance(self.quantity, bool) or not isinstance(self.quantity, int):
+            raise InvalidInput("quantity must be an integer")
         if not 1 <= self.quantity <= 9999:
             raise InvalidInput("quantity must be between 1 and 9999")
 
@@ -126,7 +128,9 @@ def check_consistency(data: ReceiptInput) -> list[str]:
 
 
 def _require_text(label: str, value: str, max_length: int) -> None:
-    if not value or not value.strip():
+    if not isinstance(value, str):
+        raise InvalidInput(f"{label} must be a string")
+    if not value.strip():
         raise InvalidInput(f"{label} must not be blank")
     if len(value) > max_length:
         raise InvalidInput(f"{label} must be at most {max_length} characters")

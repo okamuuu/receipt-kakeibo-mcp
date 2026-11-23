@@ -8,7 +8,8 @@ from moto import mock_aws
 
 from receipt_kakeibo import server
 from receipt_kakeibo.dynamodb import receipts_table_definition, usage_table_definition
-from receipt_kakeibo.server import build_service, caller, mcp, service
+from receipt_kakeibo.server import caller, mcp, service
+from receipt_kakeibo.tools import build_service
 
 
 @pytest.fixture(autouse=True)
