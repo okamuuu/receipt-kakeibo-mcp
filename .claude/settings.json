@@ -1,0 +1,112 @@
+{
+  "permissions": {
+    "defaultMode": "auto",
+    "allow": [
+      "Bash(uv sync *)",
+      "Bash(uv sync)",
+      "Bash(uv add *)",
+      "Bash(uv remove *)",
+      "Bash(uv lock *)",
+      "Bash(uv lock)",
+      "Bash(uv run *)",
+      "Bash(uv init *)",
+      "Bash(uv --version)",
+      "Bash(uv python *)",
+      "Bash(make *)",
+      "Bash(make)",
+      "Bash(python3 --version)",
+      "Bash(node --version)",
+      "Bash(npm --version)",
+      "Bash(npm install *)",
+      "Bash(npm install)",
+      "Bash(npm ci)",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(npx tsc *)",
+      "Bash(npx cdk synth *)",
+      "Bash(npx cdk synth)",
+      "Bash(npx cdk diff *)",
+      "Bash(npx cdk diff)",
+      "Bash(npx cdk list *)",
+      "Bash(npx cdk ls *)",
+      "Bash(npx cdk --version)",
+      "Bash(which *)",
+      "Bash(date *)",
+      "Bash(date)",
+      "Bash(echo *)",
+      "Bash(pwd)",
+      "Bash(git init *)",
+      "Bash(git init)",
+      "Bash(git add *)",
+      "Bash(git checkout -- *)",
+      "Bash(git commit *)",
+      "Bash(git mv *)",
+      "Bash(git rm *)",
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git show *)",
+      "Bash(git branch *)",
+      "Bash(git branch)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(sed -n *)",
+      "Bash(ls *)",
+      "Bash(ls)",
+      "Bash(find *)",
+      "Bash(tree *)",
+      "Bash(wc *)",
+      "Bash(file *)",
+      "Bash(diff *)",
+      "Bash(jq *)",
+      "Bash(mkdir *)",
+      "Bash(sort *)",
+      "Bash(sort)",
+      "Bash(uniq *)",
+      "Bash(uniq)",
+      "Bash(tr *)",
+      "Bash(cut *)",
+      "mcp__claude_ai_Claude_Docs__read",
+      "mcp__claude_ai_Claude_Docs__query",
+      "mcp__claude_ai_Claude_Docs__guide"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(npx cdk deploy *)",
+      "Bash(npx cdk deploy)",
+      "Bash(npx cdk destroy *)",
+      "Bash(npx cdk bootstrap *)",
+      "Bash(npm run cdk *)",
+      "Bash(make deploy *)",
+      "Bash(make deploy)",
+      "Bash(aws *)",
+      "Bash(aws)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(!**/.env.example)",
+      "Read(~/.aws/**)",
+      "Bash(aws configure get *)",
+      "Bash(aws configure export-credentials *)",
+      "Bash(aws configure export-credentials)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/deny-inline-scripts.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
