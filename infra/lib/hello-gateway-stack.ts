@@ -9,10 +9,17 @@ import { Construct } from 'constructs';
 // Claude Code listens here for the OAuth redirect (`claude mcp add --callback-port 8080`)
 const CLAUDE_CODE_CALLBACK_URL = 'http://localhost:8080/callback';
 
+// OAuth client in the Google Cloud project `personal-mcp`. The ID is not secret
+const GOOGLE_OAUTH_CLIENT_ID =
+  '165639000998-k2lti29dv16dmpqsnlgbmh0ki6to11pu.apps.googleusercontent.com';
+// Created by hand in the console, outside any stack, so `cdk destroy` keeps it.
+// Key/value pairs: client_id and client_secret
+const GOOGLE_OAUTH_CLIENT_SECRET_NAME = 'personal-mcp/google-oauth-client-secret';
+
 /**
  * Experiment: the smallest AgentCore Gateway with one Lambda tool.
  *
- * Callers sign in with Cognito (email and password for now). `hello` touches no data.
+ * Callers sign in with Cognito (email and password, or Google). `hello` touches no data.
  * Remove with `npx cdk destroy HelloGateway` when done.
  */
 export class HelloGatewayStack extends cdk.Stack {
@@ -50,6 +57,20 @@ export class HelloGatewayStack extends cdk.Stack {
       cognitoDomain: { domainPrefix: 'hello-gateway-7k3q9x' },
     });
 
+    // Sign in with Google. Google sends the result back to the Cognito domain
+    // (<domain>/oauth2/idpresponse), which is registered as a redirect URI in Google
+    const google = new cognito.UserPoolIdentityProviderGoogle(this, 'Google', {
+      userPool,
+      clientId: GOOGLE_OAUTH_CLIENT_ID,
+      // Refer to the secret by name. Secret.fromSecretNameV2 builds an ARN without the
+      // random suffix, and CloudFormation could not find the secret with it
+      clientSecretValue: cdk.SecretValue.secretsManager(GOOGLE_OAUTH_CLIENT_SECRET_NAME, {
+        jsonField: 'client_secret',
+      }),
+      scopes: ['openid', 'email', 'profile'],
+      attributeMapping: { email: cognito.ProviderAttribute.GOOGLE_EMAIL },
+    });
+
     // Claude Code signs in through this client. It runs on the user's machine and cannot
     // keep a secret, so the client has none and uses the authorization code flow with PKCE
     const client = userPool.addClient('ClaudeCodeClient', {
@@ -59,8 +80,14 @@ export class HelloGatewayStack extends cdk.Stack {
         scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
         callbackUrls: [CLAUDE_CODE_CALLBACK_URL],
       },
-      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
+      // The sign-in page offers both: email and password, and Google
+      supportedIdentityProviders: [
+        cognito.UserPoolClientIdentityProvider.COGNITO,
+        cognito.UserPoolClientIdentityProvider.GOOGLE,
+      ],
     });
+    // The client can only name Google once the provider exists
+    client.node.addDependency(google);
 
     // The authorizer type cannot be changed on an existing gateway. The ID changed from
     // 'Gateway' to 'AuthGateway' when Cognito was added, so that a new gateway is created
