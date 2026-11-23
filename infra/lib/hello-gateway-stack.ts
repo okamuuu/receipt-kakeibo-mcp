@@ -1,14 +1,18 @@
 import * as path from 'path';
 import * as cdk from 'aws-cdk-lib/core';
 import * as agentcore from 'aws-cdk-lib/aws-bedrockagentcore';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 
+// Claude Code listens here for the OAuth redirect (`claude mcp add --callback-port 8080`)
+const CLAUDE_CODE_CALLBACK_URL = 'http://localhost:8080/callback';
+
 /**
  * Experiment: the smallest AgentCore Gateway with one Lambda tool.
  *
- * No inbound auth, so anyone with the URL can call `hello`. It touches no data.
+ * Callers sign in with Cognito (email and password for now). `hello` touches no data.
  * Remove with `npx cdk destroy HelloGateway` when done.
  */
 export class HelloGatewayStack extends cdk.Stack {
@@ -31,8 +35,41 @@ export class HelloGatewayStack extends cdk.Stack {
       logGroup,
     });
 
-    const gateway = new agentcore.Gateway(this, 'Gateway', {
-      authorizerConfiguration: agentcore.GatewayAuthorizer.withNoAuth(),
+    const userPool = new cognito.UserPool(this, 'UserPool', {
+      // A new user pool defaults to Essentials; Lite is enough here and has a larger free tier
+      featurePlan: cognito.FeaturePlan.LITE,
+      // Users are created by the developer, not by signing up
+      selfSignUpEnabled: false,
+      signInAliases: { email: true },
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // The sign-in page: https://<prefix>.auth.ap-northeast-1.amazoncognito.com
+    // The prefix must be unique in the region
+    const domain = userPool.addDomain('Domain', {
+      cognitoDomain: { domainPrefix: 'hello-gateway-7k3q9x' },
+    });
+
+    // Claude Code signs in through this client. It runs on the user's machine and cannot
+    // keep a secret, so the client has none and uses the authorization code flow with PKCE
+    const client = userPool.addClient('ClaudeCodeClient', {
+      generateSecret: false,
+      oAuth: {
+        flows: { authorizationCodeGrant: true },
+        scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
+        callbackUrls: [CLAUDE_CODE_CALLBACK_URL],
+      },
+      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
+    });
+
+    // The authorizer type cannot be changed on an existing gateway. The ID changed from
+    // 'Gateway' to 'AuthGateway' when Cognito was added, so that a new gateway is created
+    const gateway = new agentcore.Gateway(this, 'AuthGateway', {
+      // Accept only tokens that Cognito issued to the client above
+      authorizerConfiguration: agentcore.GatewayAuthorizer.usingCognito({
+        userPool,
+        allowedClients: [client],
+      }),
       protocolConfiguration: agentcore.GatewayProtocol.mcp({
         instructions: 'Experiment gateway. Call hello to get a greeting.',
       }),
@@ -51,5 +88,8 @@ export class HelloGatewayStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, 'GatewayUrl', { value: gateway.gatewayUrl ?? 'unknown' });
+    new cdk.CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
+    new cdk.CfnOutput(this, 'ClientId', { value: client.userPoolClientId });
+    new cdk.CfnOutput(this, 'SignInDomain', { value: domain.baseUrl() });
   }
 }
