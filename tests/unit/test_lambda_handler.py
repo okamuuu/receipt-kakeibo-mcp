@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -29,9 +30,11 @@ def moto_service(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         yield
 
 
-def call(tool: str, args: dict[str, Any]) -> Any:
+def call(tool: str, args: dict[str, Any], *, user: str | None = "alice", **custom: Any) -> Any:
     """Call the handler the way AgentCore Gateway does."""
-    fields = {"bedrockAgentCoreToolName": f"kakeibo___{tool}"}
+    fields: dict[str, Any] = {"bedrockAgentCoreToolName": f"kakeibo___{tool}", **custom}
+    if user is not None and "bedrockAgentCorePropagatedHeaders" not in custom:
+        fields["bedrockAgentCorePropagatedHeaders"] = {"x-user-sub": user}
     context = SimpleNamespace(client_context=SimpleNamespace(custom=fields))
     return lambda_handler.handler(args, context)
 
@@ -48,6 +51,25 @@ def test_create_and_get_with_json_arguments() -> None:
     assert got["purchased_on"] == "2026-11-23"
     assert got["purchased_at_time"] == "18:30"
     assert got["items"][1] == {"name": "パン", "amount": 850, "quantity": 2}
+
+
+def test_users_see_only_their_own_receipts() -> None:
+    created = call("create_receipt", RECEIPT, user="alice")
+    assert call("list_receipts", {}, user="bob")["receipts"] == []
+    assert (
+        "not found"
+        in call("get_receipt", {"receipt_id": created["receipt_id"]}, user="bob")["error"]
+    )
+
+
+def test_refuses_when_user_is_unknown() -> None:
+    assert call("get_usage", {}, user=None) == {"error": "the signed-in user is unknown"}
+
+
+def test_headers_as_json_string_and_mixed_case() -> None:
+    headers = json.dumps({"X-User-Sub": "alice"})
+    result = call("get_usage", {}, bedrockAgentCorePropagatedHeaders=headers)
+    assert result["calls"] == 1
 
 
 def test_business_error_is_returned_as_message() -> None:

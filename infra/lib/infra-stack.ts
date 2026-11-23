@@ -15,6 +15,9 @@ const SRC_DIR = path.join(__dirname, '..', '..', 'src');
 // (`--callback-port 8080`); claude.ai custom connectors use the second one
 const CALLBACK_URLS = ['http://localhost:8080/callback', 'https://claude.ai/api/mcp/auth_callback'];
 
+// Set by the interceptor (src/receipt_kakeibo/interceptor.py), read by the Lambda target
+const USER_HEADER = 'x-user-sub';
+
 export class InfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
@@ -50,13 +53,18 @@ export class InfraStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'ReceiptsTableName', { value: receiptsTable.tableName });
     new cdk.CfnOutput(this, 'UsageTableName', { value: usageTable.tableName });
 
-    // --- Lambda: the tools ---
+    // --- Lambda: the tools, and the interceptor that tells them who the user is ---
 
     const toolsFunction = this.pythonFunction('Tools', 'receipt_kakeibo.lambda_handler.handler');
     toolsFunction.addEnvironment('RECEIPT_KAKEIBO_RECEIPTS_TABLE', receiptsTable.tableName);
     toolsFunction.addEnvironment('RECEIPT_KAKEIBO_USAGE_TABLE', usageTable.tableName);
     receiptsTable.grantReadWriteData(toolsFunction);
     usageTable.grantReadWriteData(toolsFunction);
+
+    const interceptorFunction = this.pythonFunction(
+      'Interceptor',
+      'receipt_kakeibo.interceptor.handler',
+    );
 
     // --- Cognito: sign in with email and password ---
 
@@ -102,14 +110,22 @@ export class InfraStack extends cdk.Stack {
           'utf-8',
         ),
       }),
+      // The interceptor needs the Authorization header to read the user's `sub`
+      interceptorConfigurations: [
+        agentcore.LambdaInterceptor.forRequest(interceptorFunction, { passRequestHeaders: true }),
+      ],
     });
 
-    gateway.addLambdaTarget('KakeiboTarget', {
+    const target = gateway.addLambdaTarget('KakeiboTarget', {
       // Tool names reach Claude as kakeibo___<tool>
       gatewayTargetName: 'kakeibo',
       lambdaFunction: toolsFunction,
       toolSchema: agentcore.ToolSchema.fromInline(KAKEIBO_TOOLS),
     });
+    // Let the interceptor's user header through to the Lambda. The L2 construct has no
+    // option for this yet, so set it on the CloudFormation resource
+    const cfnTarget = target.node.defaultChild as agentcore.CfnGatewayTarget;
+    cfnTarget.metadataConfiguration = { allowedRequestHeaders: [USER_HEADER] };
 
     new cdk.CfnOutput(this, 'GatewayUrl', { value: gateway.gatewayUrl ?? 'unknown' });
     new cdk.CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
