@@ -9,6 +9,37 @@ AgentCore Gateway を試すための練習用のプロジェクト。段階に�
 | 3 | DynamoDB のリポジトリ | 済 |
 | 4 | MCP サーバーと AWS の環境（CDK で DynamoDB → AgentCore Gateway、Lambda、Cognito の順に作る） | 済（2026-11-23 で一区切り） |
 
+## 次回の進め方（2026-11-23 にメモ）
+
+今回作ったものを、学習用として作り直す。
+
+**進め方の決まり**
+- 1 段ごとに、新しく学ぶことを 1 つだけにする
+- 1 段ごとに、deploy → 確かめる → `docs/learning/` に記録 → destroy で区切る
+- Gateway の認証は、あとから変えられない。最初から Cognito を付けておく
+- Python の処理と DynamoDB の読み書きは、先に手元で moto のテストで確かめる。AWS では、moto で確かめられないことだけを見る
+
+**手順**
+| # | 作るもの | 学ぶこと |
+|---|---|---|
+| 1 | `HelloAgentCoreGateway` スタック。Gateway + Cognito（メールとパスワード）+ Lambda で、ログインして `hello` が返る | Lambda ターゲット、ツール名の付き方、`instructions`、Cognito のログイン、Claude Code への登録。土台は `infra/lib/hello-gateway-stack.ts` |
+| 2 | インターセプターを足し、`hello, <sub>` を返す | ログインした人を Lambda に届ける仕組み（[learning/agentcore-gateway-identity.md](learning/agentcore-gateway-identity.md)）。トークンの中身をログに出して、何が入っていて何が入っていないかも見る |
+| 3 | 手元で、ツールの処理、Lambda のハンドラー、DynamoDB の読み書きを作り、moto のテストで確かめる | AWS に触らずに、Gateway と同じ形の `event` と `context` でハンドラーを試す（`tests/unit/test_lambda_handler.py` の形） |
+| 4 | 3 をデプロイして、AWS でしか確かめられないことを見る | 下の表 |
+| 5 | claude.ai のカスタムコネクタからつなぐ | Claude Code 以外の MCP クライアントからのつなぎ方 |
+
+**moto で確かめられること、AWS でしか確かめられないこと**
+| moto で確かめられる（手元） | AWS でしか確かめられない |
+|---|---|
+| ツールの処理（service、モデルの検証） | Gateway が、その形の `event` と `context` で Lambda を呼ぶか |
+| DynamoDB の読み書き、利用者ごとにデータが分かれること | Gateway に登録したスキーマで、Claude が正しく引数を渡せるか |
+| Gateway と同じ形の入力でのハンドラーの動き | Lambda に、テーブルを読み書きする権限が付いているか |
+| インターセプターが `sub` をヘッダーに入れること | `src/` を上げただけで、Lambda の上で import が通るか |
+| | Cognito、インターセプター、ヘッダーの許可が、つながって動くか |
+
+**やらないと決めたこと**
+- Lambda でメールアドレスなどの利用者の情報を使うこと。データを分けるのは `sub` で足りる。アクセストークンには `email` が入っていないはずなので、使うなら Cognito への問い合わせが要る
+
 ## 環境の分け方
 
 | 用途 | 使うもの |
