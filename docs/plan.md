@@ -11,22 +11,19 @@ AgentCore Gateway を試すための練習用のプロジェクト。段階に�
 
 ## 次回の進め方（2026-11-23 にメモ）
 
-今回作ったものを、学習用として作り直す。
-
-**進め方の決まり**
-- 1 段ごとに、新しく学ぶことを 1 つだけにする
-- 1 段ごとに、deploy → 確かめる → `docs/learning/` に記録 → destroy で区切る
-- Gateway の認証は、あとから変えられない。最初から Cognito を付けておく
-- Python の処理と DynamoDB の読み書きは、先に手元で moto のテストで確かめる。AWS では、moto で確かめられないことだけを見る
+今回は迷走したが、次の順番で開発すれば、もっとも効率的だった。次回はこの順番で進める。
 
 **手順**
-| # | 作るもの | 学ぶこと |
+| # | 作るもの | ポイント |
 |---|---|---|
-| 1 | `HelloAgentCoreGateway` スタック。Gateway + Cognito（メールとパスワード）+ Lambda で、ログインして `hello` が返る | Lambda ターゲット、ツール名の付き方、`instructions`、Cognito のログイン、Claude Code への登録。土台は `infra/lib/hello-gateway-stack.ts` |
-| 2 | インターセプターを足し、`hello, <sub>` を返す | ログインした人を Lambda に届ける仕組み（[learning/agentcore-gateway-identity.md](learning/agentcore-gateway-identity.md)）。トークンの中身をログに出して、何が入っていて何が入っていないかも見る |
-| 3 | 手元で、ツールの処理、Lambda のハンドラー、DynamoDB の読み書きを作り、moto のテストで確かめる | AWS に触らずに、Gateway と同じ形の `event` と `context` でハンドラーを試す（`tests/unit/test_lambda_handler.py` の形） |
-| 4 | 3 をデプロイして、AWS でしか確かめられないことを見る | 下の表 |
-| 5 | claude.ai のカスタムコネクタからつなぐ | Claude Code 以外の MCP クライアントからのつなぎ方 |
+| 1 | **MCP の入口を作る**。`HelloAgentCoreGateway` スタック（Gateway + Cognito + Lambda）で、ログインして `hello` が返る | 入口はツールの中身と関係なく作れる。Gateway の認証の種類はあとから変えられないので、最初に Cognito を付けて固める。土台は `infra/lib/hello-gateway-stack.ts`。インターセプターもここで足し、`hello, <sub>` が返るところまで確かめる（[learning/agentcore-gateway-identity.md](learning/agentcore-gateway-identity.md)） |
+| 2 | **ツールの処理を、CLI（ローカルの MCP サーバー）と moto で作る** | AWS の待ち時間なしで回せる。Lambda のハンドラーの形もここで作り、Gateway と同じ形の `event` と `context` を渡すテストで確かめておく（`tests/unit/test_lambda_handler.py` の形） |
+| 3 | **CLI と DynamoDB をつなぐ** | デプロイするのはテーブルだけ。ローカルの MCP サーバーから、本物の DynamoDB に読み書きする |
+| 4 | **最後に Lambda をつなぐ** | 中身は 2 と 3 で確かめ終わっているので、つなぐだけ。AWS でしか確かめられないこと（下の表）だけを見る |
+
+**進め方の決まり**
+- 1 段ごとに、確かめたことを `docs/learning/` に記録する
+- AWS で試したら destroy して区切る（リソースは `cdk destroy` で全部消えるようにしておく）
 
 **moto で確かめられること、AWS でしか確かめられないこと**
 | moto で確かめられる（手元） | AWS でしか確かめられない |
