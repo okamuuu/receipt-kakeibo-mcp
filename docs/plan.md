@@ -130,10 +130,10 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（src/receipt_kakei
 - Claude Code への登録は `claude mcp add-json` で、`oauth` に `clientId`、`callbackPort: 8080`、`authServerMetadataUrl`（Cognito の `openid-configuration`）、`scopes: "openid email"` を渡した。`/mcp` でブラウザが開き、ログインして `hello` が返った
 
 **3 で確かめたこと**
-- Google Cloud のプロジェクトは `personal-mcp`（家計簿以外のツールも足すかもしれないので、広い名前にした）。同意画面は外部・テスト中で、テストユーザーに自分の Gmail を足した
+- Google Cloud の OAuth 同意画面は外部・テスト中にし、テストユーザーに自分のアカウントを足した
 - OAuth クライアントはウェブ アプリケーション。リダイレクト URI は Cognito のドメインの `/oauth2/idpresponse`（Google はログインの結果を Cognito に返す）。別の Cognito を作ったら、同じクライアントに URI を1行足せばいい
 - クライアント ID は秘密ではないので CDK のコードに書く（`GOOGLE_OAUTH_CLIENT_ID`）
-- クライアントシークレットは Secrets Manager の `personal-mcp/google-oauth-client-secret` に、コンソールで手で作った（キー/値で `client_id` と `client_secret`）。スタックの外なので `cdk destroy` で消えない。月 0.40 USD
+- クライアントシークレットは Secrets Manager に、コンソールで手で作った（キー/値で `client_id` と `client_secret`）。スタックの外なので `cdk destroy` では消えず、Google ログインをやめた後に手で消した
 - CDK は `UserPoolIdentityProviderGoogle` で Google を足し、アプリクライアントの `supportedIdentityProviders` に `GOOGLE` を足した（メールとパスワードも残している）
 - つまずいたこと
   - `Secret.fromSecretNameV2()` は末尾の6文字のない ARN で参照するので、CloudFormation がシークレットを見つけられなかった。`SecretValue.secretsManager(<名前>)` で名前で参照する
