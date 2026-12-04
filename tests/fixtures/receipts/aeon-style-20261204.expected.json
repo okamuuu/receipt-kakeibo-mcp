@@ -1,0 +1,19 @@
+{
+  "store": "イオンスタイル横浜高田",
+  "purchased_on": "2026-12-04",
+  "purchased_at_time": "13:00",
+  "total": 2688,
+  "tax": 198,
+  "items": [
+    {"name": "有料 レジ袋 3円", "amount": 3, "quantity": 1},
+    {"name": "TVビタミンD入たまご", "amount": 288, "quantity": 1},
+    {"name": "あさりの炊き込みご飯", "amount": 358, "quantity": 1},
+    {"name": "さつまいも", "amount": 298, "quantity": 1},
+    {"name": "唐揚げ唐王 中", "amount": 483, "quantity": 1},
+    {"name": "タカノ 国産丸大豆納豆", "amount": 158, "quantity": 1},
+    {"name": "アボカド", "amount": 198, "quantity": 1},
+    {"name": "ミニトマト", "amount": 178, "quantity": 1},
+    {"name": "石窯全粒粉カンパーニュ", "amount": 328, "quantity": 1},
+    {"name": "3種のレタス", "amount": 198, "quantity": 1}
+  ]
+}
