@@ -1,12 +1,12 @@
 """Read the saved Textract responses end to end and compare with the expected values."""
 
 import json
+from datetime import date, time
 from pathlib import Path
 from typing import Any
 
-from receipt_kakeibo.models import LineItem
-from receipt_kakeibo.textract_items import extract_items
-from receipt_kakeibo.textract_rows import group_rows, to_lines
+from receipt_kakeibo.models import LineItem, check_consistency
+from receipt_kakeibo.textract_receipt import extract_receipt
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "receipts"
 
@@ -19,10 +19,18 @@ def test_aeon_style_20261204() -> None:
     response = load("aeon-style-20261204.textract.json")
     expected = load("aeon-style-20261204.expected.json")
 
-    items = extract_items(group_rows(to_lines(response["Blocks"])))
-    want = [LineItem(**item) for item in expected["items"]]
+    receipt = extract_receipt(response["Blocks"])
 
-    # Amounts and quantities are read correctly
+    # Receipt-level values are read correctly
+    assert receipt.store == expected["store"]
+    assert receipt.purchased_on == date.fromisoformat(expected["purchased_on"])
+    assert receipt.purchased_at_time == time.fromisoformat(expected["purchased_at_time"])
+    assert receipt.total == expected["total"]
+    assert receipt.tax == expected["tax"]
+
+    # Amounts and quantities of the items are read correctly
+    items = receipt.items
+    want = [LineItem(**item) for item in expected["items"]]
     assert [(i.amount, i.quantity) for i in items] == [(w.amount, w.quantity) for w in want]
     assert sum(i.amount for i in items) == 2490  # the subtotal on the receipt
 
@@ -34,3 +42,6 @@ def test_aeon_style_20261204() -> None:
         "タカノ 国産丸大豆納豆": "夕カノ 国産丸大豆納豆",  # タ is read as the kanji 夕
         "3種のレタス": "種のレタス",  # the leading 3 is dropped
     }
+
+    # Tax is added outside the items, so create_receipt would warn about the sum
+    assert len(check_consistency(receipt)) == 1

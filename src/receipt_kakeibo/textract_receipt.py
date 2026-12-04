@@ -1,11 +1,61 @@
-"""Find the receipt-level values (total, tax, ...) in rows read by Textract."""
+"""Find the receipt-level values (store, date, total, tax) in rows read by Textract."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date, time
+from typing import TYPE_CHECKING
 
-from receipt_kakeibo.textract_items import parse_amount
-from receipt_kakeibo.textract_rows import Row
+from receipt_kakeibo.errors import InvalidInput
+from receipt_kakeibo.models import ReceiptInput
+from receipt_kakeibo.textract_items import extract_items, parse_amount
+from receipt_kakeibo.textract_rows import Row, group_rows, to_lines
+
+if TYPE_CHECKING:
+    from mypy_boto3_textract.type_defs import BlockTypeDef
+
+# "TEL045-595-2500" or "03-1234-5678"
+_PHONE = re.compile(r"\d{2,4}-\d{2,4}-\d{3,4}")
+
+
+def extract_receipt(blocks: Iterable["BlockTypeDef"]) -> ReceiptInput:
+    """Build a ReceiptInput from the blocks of a Textract response.
+
+    Raises InvalidInput when store, purchased_on or total cannot be found.
+    """
+    rows = group_rows(to_lines(blocks))
+    store = find_store(rows)
+    purchased_on, purchased_at_time = find_purchased_at(rows)
+    total = find_total(rows)
+    missing = [
+        name
+        for name, value in [("store", store), ("purchased_on", purchased_on), ("total", total)]
+        if value is None
+    ]
+    if store is None or purchased_on is None or total is None:
+        raise InvalidInput(f"could not find {', '.join(missing)} on the receipt")
+    return ReceiptInput(
+        store=store,
+        purchased_on=purchased_on,
+        purchased_at_time=purchased_at_time,
+        total=total,
+        tax=find_tax(rows),
+        items=extract_items(rows),
+    )
+
+
+def find_store(rows: Sequence[Row]) -> str | None:
+    """The row just above the phone number. The top row when there is no phone number.
+
+    The top row is often a logo ("AEON STYLE"), and the branch name sits
+    right above the phone number.
+    """
+    if not rows:
+        return None
+    for i, row in enumerate(rows):
+        if i > 0 and _PHONE.search(" ".join(row.texts)):
+            return " ".join(rows[i - 1].texts)
+    return " ".join(rows[0].texts)
+
 
 # A tax amount per rate, such as "外税 8%" or "内税10%". "外税 8%対象額" is the
 # taxable base, not the tax, so the label must end right after "%"

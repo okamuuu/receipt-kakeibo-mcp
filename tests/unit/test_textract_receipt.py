@@ -1,8 +1,16 @@
 from datetime import date, time
+from typing import Any
 
 import pytest
 
-from receipt_kakeibo.textract_receipt import find_purchased_at, find_tax, find_total
+from receipt_kakeibo.errors import InvalidInput
+from receipt_kakeibo.textract_receipt import (
+    extract_receipt,
+    find_purchased_at,
+    find_store,
+    find_tax,
+    find_total,
+)
 from receipt_kakeibo.textract_rows import Row
 
 
@@ -61,3 +69,34 @@ def test_phone_numbers_are_not_dates() -> None:
 
 def test_no_date() -> None:
     assert find_purchased_at(rows(("領収証",), ("責: 14",))) == (None, None)
+
+
+def test_store_is_the_row_above_the_phone_number() -> None:
+    header = rows(
+        ("AEON STYLE",),
+        ("イオンスタイル横浜高田",),
+        ("TEL045-595-2500 FAX 045-595-2501",),
+    )
+    assert find_store(header) == "イオンスタイル横浜高田"
+
+
+def test_store_is_the_top_row_without_a_phone_number() -> None:
+    assert find_store(rows(("八百屋 山田",), ("領収証",))) == "八百屋 山田"
+
+
+def test_no_rows_no_store() -> None:
+    assert find_store([]) is None
+
+
+def line_block(text: str, top: float, left: float) -> dict[str, Any]:
+    return {
+        "BlockType": "LINE",
+        "Text": text,
+        "Geometry": {"BoundingBox": {"Top": top, "Left": left, "Height": 0.017, "Width": 0.1}},
+    }
+
+
+def test_extract_receipt_names_what_is_missing() -> None:
+    blocks = [line_block("八百屋 山田", 0.1, 0.3), line_block("さつまいも", 0.2, 0.3)]
+    with pytest.raises(InvalidInput, match="could not find purchased_on, total"):
+        extract_receipt(blocks)  # type: ignore[arg-type]
