@@ -108,6 +108,9 @@ wheels = [
 dynamodb = [
     { name = "mypy-boto3-dynamodb" },
 ]
+textract = [
+    { name = "mypy-boto3-textract" },
+]
 
 [[package]]
 name = "botocore"
@@ -541,6 +544,15 @@ wheels = [
 ]
 
 [[package]]
+name = "mypy-boto3-textract"
+version = "1.44.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/b9/c512fa2ce200ab33934b6291ab0037eca8d8215f8c4895216e60ab875b08/mypy_boto3_textract-1.44.8.tar.gz", hash = "sha256:848c23358de2759a451cdfb20e3911491763356e805a1ac062301c63c2e04224", size = 28798, upload-time = "2026-11-20T21:39:10.641Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8a/30/7d8b14adb0dc23229a96563cc0caf99d9e45efd5cee49c26226cb7a4dd3f/mypy_boto3_textract-1.44.8-py3-none-any.whl", hash = "sha256:4168669c8f5456c5193edfb11ed5ba44251eb85dd0eff9cd98270a4c6244bdd2", size = 36329, upload-time = "2026-11-20T21:39:09.478Z" },
+]
+
+[[package]]
 name = "mypy-extensions"
 version = "1.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -749,7 +761,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3-stubs", extra = ["dynamodb"] },
+    { name = "boto3-stubs", extra = ["dynamodb", "textract"] },
     { name = "botocore-stubs" },
     { name = "moto", extra = ["dynamodb"] },
     { name = "mypy" },
@@ -765,7 +777,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3-stubs", extras = ["dynamodb"], specifier = ">=1.44.9" },
+    { name = "boto3-stubs", extras = ["dynamodb", "textract"], specifier = ">=1.44.9" },
     { name = "botocore-stubs", specifier = ">=1.43.126" },
     { name = "moto", extras = ["dynamodb"], specifier = ">=5" },
     { name = "mypy", specifier = ">=2.4.1" },
