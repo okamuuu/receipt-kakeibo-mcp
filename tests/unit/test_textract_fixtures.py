@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from receipt_kakeibo.models import LineItem, check_consistency
+from receipt_kakeibo.textract_checks import check_amounts
 from receipt_kakeibo.textract_receipt import extract_receipt
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "receipts"
@@ -45,3 +46,6 @@ def test_aeon_style_20261204() -> None:
 
     # Tax is added outside the items, so create_receipt would warn about the sum
     assert len(check_consistency(receipt)) == 1
+
+    # Every amount on the receipt adds up: items, subtotal, taxable bases, tax and total
+    assert check_amounts(response["Blocks"]) == []
