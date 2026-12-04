@@ -26,5 +26,8 @@ tests/eval/data/
 # Claude Code の個人設定
 .claude/settings.local.json
 
+# ローカルの MCP サーバーの設定（.mcp.json.example のみコミットする）
+.mcp.json
+
 # OS
 .DS_Store

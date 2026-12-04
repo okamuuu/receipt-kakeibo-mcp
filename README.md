@@ -73,7 +73,7 @@ make help      # コマンドの一覧
 
 ### ローカルで Claude Code から試す
 
-`.mcp.json` の `receipt-kakeibo` が、ローカルの MCP サーバー（stdio）を起動します。保存先は AWS の DynamoDB なので、先に `ReceiptKakeibo` スタックをデプロイし、出力のテーブル名を `.mcp.json` の環境変数に書いてください。AWS の認証には、ふだんの AWS CLI のプロファイルを使います。
+`.mcp.json` の `receipt-kakeibo` が、ローカルの MCP サーバー（stdio）を起動します。`.mcp.json.example` を `.mcp.json` にコピーして使います。保存先は AWS の DynamoDB なので、先に `ReceiptKakeibo` スタックをデプロイし、出力のテーブル名を `.mcp.json` の環境変数に書いてください。AWS の認証には、ふだんの AWS CLI のプロファイルを使います。
 
 ## デプロイ
 

@@ -5,8 +5,8 @@
       "args": ["run", "python", "-m", "receipt_kakeibo.server"],
       "env": {
         "AWS_REGION": "ap-northeast-1",
-        "RECEIPT_KAKEIBO_RECEIPTS_TABLE": "ReceiptKakeibo-ReceiptsTable036B344A-1I4KW3SD60TCR",
-        "RECEIPT_KAKEIBO_USAGE_TABLE": "ReceiptKakeibo-UsageTable28300137-1Q0ZKDKX1AK1N"
+        "RECEIPT_KAKEIBO_RECEIPTS_TABLE": "<ReceiptsTableName>",
+        "RECEIPT_KAKEIBO_USAGE_TABLE": "<UsageTableName>"
       }
     }
   }
