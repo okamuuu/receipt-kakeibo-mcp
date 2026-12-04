@@ -4,6 +4,10 @@
 
 例は `tests/fixtures/receipts/aeon-style-20261204.textract.json`（イオンスタイル、2026-12-04）から取った。正しい値は同じ場所の `aeon-style-20261204.expected.json`。
 
+![たまごの行の LINE（赤）と金額 288 の LINE（青）](images/textract-egg-line.jpg)
+
+赤枠がたまごの行の `LINE` の `BoundingBox`、青枠が金額 `288` の `LINE`。品目名と金額は別々の `LINE` で、`Top` がほぼ同じ（0.295 と 0.297）。右の `※` はどちらにも入らず、読まれていない。
+
 ## パターン
 
 | # | パターン | 例（`top` `left` `Text`） | どう扱うか |
