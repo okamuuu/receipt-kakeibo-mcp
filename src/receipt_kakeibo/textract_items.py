@@ -68,6 +68,9 @@ def _is_end(row: Row) -> bool:
 
 
 def _to_item(row: Row) -> LineItem | None:
+    # TODO: names are kept as Textract reads them, misreads included ("種のレタス"
+    # for "3種のレタス"). Confidence does not catch a dropped character, so check
+    # names against item names registered before and suggest close matches.
     if _is_name_and_amount(row):
         # Pattern 1 (and 3: digits inside the name are left as they are)
         amount = parse_amount(row.texts[-1])
