@@ -20,6 +20,9 @@ infra/*.js
 infra/*.d.ts
 !infra/jest.config.js
 
+# 計画と判断の記録（手元だけに置く）
+docs/plan.md
+
 # 評価用データ（公開リポジトリに含めない）
 tests/eval/data/
 
