@@ -44,8 +44,8 @@ def test_aeon_style_20261204() -> None:
         "3種のレタス": "種のレタス",  # the leading 3 is dropped
     }
 
-    # Tax is added outside the items, so create_receipt would warn about the sum
-    assert len(check_consistency(receipt)) == 1
+    # Tax is added outside the items (2,490 + 198 = 2,688), and create_receipt accepts that
+    assert check_consistency(receipt) == []
 
     # Every amount on the receipt adds up: items, subtotal, taxable bases, tax and total
     assert check_amounts(response["Blocks"]) == []
