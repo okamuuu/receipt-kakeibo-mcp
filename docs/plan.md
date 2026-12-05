@@ -88,6 +88,34 @@ Claude ──MCP──▶ AgentCore Gateway ──▶ Lambda（lambda_handler.py
   - 画像を S3 に置いて Bedrock で読み取る: Claude を通さない入口（メールやアプリからの投稿）を作るときだけ意味がある
 - 見直すとき: Claude を通さずに、自分の AWS の中で AI に仕事をさせる入口を作るとき（メールで受け取ったレシートを自動で登録する、など）
 
+## レシートの画像から登録する（2026-12-05 に決めた）
+
+Textract でレシートの画像を読み取り、DynamoDB に保存する。ブランチ `receipt-image-upload` で作業する。
+
+```
+1. Claude ──MCP──▶ get_upload_url              → S3 の署名付きの POST の URL を返す
+2. Claude Code ──curl で POST──▶ S3            （画像のバイト列は Claude を通らない）
+3. Claude ──MCP──▶ read_receipt_image(key)     → Lambda が Textract を呼び、
+                                                  extract_receipt と check_amounts の結果を返す
+4. 利用者が確かめて直す → Claude ──MCP──▶ create_receipt（今のまま。DynamoDB に保存）
+```
+
+**決めたこと**
+- 画像は MCP のツールの引数で送らない。ツールの引数は JSON なので base64 にするしかなく、Claude が書けない長さになる（1 MB の画像で約 130 万文字）
+- 画像は S3 に、署名付きの POST で送る。S3 への認証は署名付き URL そのもの。URL をもらえるのは、Gateway で Cognito の確認を通った人だけ
+- 署名付きの PUT ではなく POST にする。POST は大きさの上限（`content-length-range`）を署名に入れられるため
+- URL の条件: キーは Lambda が `<sub>/<uuid>.jpg` に決める、Content-Type は画像だけ、大きさに上限を付ける、期限は 5 分
+- バケットは `blockPublicAccess: BLOCK_ALL`、`enforceSSL: true`
+- `read_receipt_image` は、キーが呼んだ人の `sub/` から始まるかを確かめる。ほかの人の画像を読ませないため
+- `read_receipt_image` は保存しない。名前の読み違いはロジックでは直せず、登録の前に利用者が確かめるため（[learning/textract-line-items.md](learning/textract-line-items.md)）。保存は今の `create_receipt` でする
+- S3 の画像は消す前提にする。バケットには数日で消すライフサイクルを付ける
+  - なので、画像を見るツールは作らない。登録したあとに本人が見られるのは、DynamoDB のデータ（`get_receipt`、`list_receipts`）だけ
+  - レシートの項目に画像のキーは足さない。`models.py`、`dynamodb.py`、`create_receipt` は変えない
+- 画像を Claude Code から curl で送るので、claude.ai のカスタムコネクタからは使えない
+
+**わかっていること**
+- Gateway の Lambda ターゲットは戻り値を JSON の文字列で返すので、MCP の `ImageContent` で画像を返せない
+
 ## AgentCore Gateway の試し（HelloGateway スタック）
 
 家計簿のツールを載せる前に、hello world を返すだけの小さな構成で AgentCore Gateway を試す。`ReceiptKakeibo` とは別のスタックにして、終わったら `npx cdk destroy HelloGateway` で丸ごと消す。
