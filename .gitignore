@@ -26,6 +26,10 @@ docs/plan.md
 # 評価用データ（公開リポジトリに含めない）
 tests/eval/data/
 
+# 試しに読み取らせるレシートの画像（個人の買い物が写るので含めない。フォルダだけ残す）
+receipts/*
+!receipts/.gitkeep
+
 # Claude Code の個人設定
 .claude/settings.local.json
 
