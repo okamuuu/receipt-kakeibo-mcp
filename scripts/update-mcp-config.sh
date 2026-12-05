@@ -2,6 +2,7 @@
 # Point the Claude Code MCP settings at the deployed ReceiptKakeibo stack.
 #
 # Usage: scripts/update-mcp-config.sh   (make deploy runs it)
+# It also prints what to enter for a claude.ai custom connector.
 # - .mcp.json: the local server (receipt-kakeibo) gets the stack's table and bucket names.
 #   Copied from .mcp.json.example when it does not exist
 # - kakeibo-aws (user scope): registered again, because a new stack has a new gateway URL,
@@ -49,9 +50,10 @@ echo "Updated .mcp.json ($LOCAL_SERVER)"
 # --- kakeibo-aws (the gateway) ---
 
 GATEWAY_URL=$(output GatewayUrl)
+CLIENT_ID=$(output ClientId)
 SERVER_JSON=$(jq -n \
   --arg url "$GATEWAY_URL" \
-  --arg client "$(output ClientId)" \
+  --arg client "$CLIENT_ID" \
   --arg metadata "https://cognito-idp.$REGION.amazonaws.com/$(output UserPoolId)/.well-known/openid-configuration" \
   '{type: "http", url: $url,
     oauth: {clientId: $client, callbackPort: 8080, authServerMetadataUrl: $metadata,
@@ -62,3 +64,12 @@ claude mcp remove "$GATEWAY_SERVER" -s user > /dev/null 2>&1 || true
 claude mcp add-json -s user "$GATEWAY_SERVER" "$SERVER_JSON" > /dev/null
 echo "Registered $GATEWAY_SERVER: $GATEWAY_URL"
 echo "Restart Claude Code and sign in from /mcp"
+
+# --- claude.ai (the browser) ---
+# Settings are not shared with Claude Code, so the connector is added by hand
+
+echo
+echo "To use it from claude.ai: Settings > Connectors > Add custom connector"
+echo "  Remote MCP server URL:  $GATEWAY_URL"
+echo "  OAuth Client ID:        $CLIENT_ID   (under Advanced settings)"
+echo "  OAuth Client Secret:    (leave empty)"
