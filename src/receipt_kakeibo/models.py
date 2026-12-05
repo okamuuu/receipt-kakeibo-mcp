@@ -119,7 +119,11 @@ def check_consistency(data: ReceiptInput) -> list[str]:
     warnings: list[str] = []
     if data.items:
         items_total = sum(item.amount for item in data.items)
-        if items_total != data.total:
+        # Tax-inclusive prices add up to total; tax-exclusive ones need the tax added
+        expected = {data.total}
+        if data.tax is not None:
+            expected.add(data.total - data.tax)
+        if items_total not in expected:
             warnings.append(
                 f"sum of items amount ({items_total:,} yen) does not match total "
                 f"({data.total:,} yen). Check discounts and tax handling"

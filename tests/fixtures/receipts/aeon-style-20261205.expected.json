@@ -1,0 +1,13 @@
+{
+  "store": "イオンスタイル横浜高田",
+  "purchased_on": "2026-12-05",
+  "purchased_at_time": "11:13",
+  "total": 1141,
+  "tax": 84,
+  "items": [
+    {"name": "有料 レジ袋 3円", "amount": 3, "quantity": 1},
+    {"name": "鶏の黒酢あん弁当", "amount": 398, "quantity": 1},
+    {"name": "五ツ星トンカツ", "amount": 398, "quantity": 1},
+    {"name": "さば塩焼き", "amount": 258, "quantity": 1}
+  ]
+}

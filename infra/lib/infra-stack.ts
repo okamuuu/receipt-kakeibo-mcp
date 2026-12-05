@@ -4,8 +4,10 @@ import * as cdk from 'aws-cdk-lib/core';
 import * as agentcore from 'aws-cdk-lib/aws-bedrockagentcore';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { KAKEIBO_TOOLS } from './kakeibo-tools';
 
@@ -53,13 +55,37 @@ export class InfraStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'ReceiptsTableName', { value: receiptsTable.tableName });
     new cdk.CfnOutput(this, 'UsageTableName', { value: usageTable.tableName });
 
+    // --- S3: receipt images, uploaded with a presigned POST and read by Textract ---
+
+    const imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
+      // Only presigned URLs and the tools' role can reach the images
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      // Images are needed only until the receipt is read and registered
+      lifecycleRules: [{ expiration: cdk.Duration.days(3) }],
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    // The local MCP server (.mcp.json) takes this as RECEIPT_KAKEIBO_IMAGES_BUCKET
+    new cdk.CfnOutput(this, 'ImagesBucketName', { value: imagesBucket.bucketName });
+
     // --- Lambda: the tools, and the interceptor that tells them who the user is ---
 
     const toolsFunction = this.pythonFunction('Tools', 'receipt_kakeibo.lambda_handler.handler');
     toolsFunction.addEnvironment('RECEIPT_KAKEIBO_RECEIPTS_TABLE', receiptsTable.tableName);
     toolsFunction.addEnvironment('RECEIPT_KAKEIBO_USAGE_TABLE', usageTable.tableName);
+    toolsFunction.addEnvironment('RECEIPT_KAKEIBO_IMAGES_BUCKET', imagesBucket.bucketName);
     receiptsTable.grantReadWriteData(toolsFunction);
     usageTable.grantReadWriteData(toolsFunction);
+    // PutObject is what the presigned POST is signed with; Textract reads the object
+    // with the caller's permissions, so the function also needs GetObject
+    imagesBucket.grantPut(toolsFunction);
+    imagesBucket.grantRead(toolsFunction);
+    // DetectDocumentText has no resource to scope to
+    toolsFunction.addToRolePolicy(
+      new iam.PolicyStatement({ actions: ['textract:DetectDocumentText'], resources: ['*'] }),
+    );
 
     const interceptorFunction = this.pythonFunction(
       'Interceptor',
@@ -144,7 +170,8 @@ export class InfraStack extends cdk.Stack {
       runtime: lambda.Runtime.PYTHON_3_13,
       handler,
       code: lambda.Code.fromAsset(SRC_DIR, { exclude: ['**/__pycache__'] }),
-      timeout: cdk.Duration.seconds(10),
+      // Textract may take several seconds to read a receipt
+      timeout: cdk.Duration.seconds(30),
       memorySize: 256,
       logGroup,
     });

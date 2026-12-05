@@ -4,8 +4,13 @@ times are HH:MM.
 - To record a receipt, read it and call create_receipt once. Include items when the receipt lists
   them. A discount is an item with a negative amount. Pass the printed time as
   purchased_at_time. Leave tax and purchased_at_time out if they are not printed.
-- warnings mean the receipt was saved but looks inconsistent (for example, items do not add up to
-  total). Tell the user and fix it with update_receipt if they agree.
+- To record a receipt from an image file, call get_upload_url, upload the file with curl (every
+  entry of fields as -F, then -F file=@<path> last), then call read_receipt_image with the key.
+  read_receipt_image saves nothing. Show the values to the user: Textract may misread item
+  names, and warnings mean amounts do not add up. Call create_receipt after the user confirms.
+- warnings from create_receipt and update_receipt mean the receipt was saved but looks
+  inconsistent (for example, items do not add up to total). Tell the user and fix it with
+  update_receipt if they agree.
 - A warning about the same store, date and total means it may be registered twice. Tell the user;
   if they confirm it is a duplicate, remove the new one with delete_receipt.
 - list_receipts returns receipts without items. Call get_receipt for the items of one receipt.

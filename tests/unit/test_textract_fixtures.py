@@ -44,8 +44,28 @@ def test_aeon_style_20261204() -> None:
         "3種のレタス": "種のレタス",  # the leading 3 is dropped
     }
 
-    # Tax is added outside the items, so create_receipt would warn about the sum
-    assert len(check_consistency(receipt)) == 1
+    # Tax is added outside the items (2,490 + 198 = 2,688), and create_receipt accepts that
+    assert check_consistency(receipt) == []
 
     # Every amount on the receipt adds up: items, subtotal, taxable bases, tax and total
+    assert check_amounts(response["Blocks"]) == []
+
+
+def test_aeon_style_20261205() -> None:
+    response = load("aeon-style-20261205.textract.json")
+    expected = load("aeon-style-20261205.expected.json")
+
+    receipt = extract_receipt(response["Blocks"])
+
+    assert receipt.store == expected["store"]
+    assert receipt.purchased_on == date.fromisoformat(expected["purchased_on"])
+    assert receipt.purchased_at_time == time.fromisoformat(expected["purchased_at_time"])
+    assert receipt.total == expected["total"]
+    assert receipt.tax == expected["tax"]
+
+    # All four items are read without misreadings
+    assert list(receipt.items) == [LineItem(**item) for item in expected["items"]]
+
+    # Tax is added outside the items (1,057 + 84 = 1,141)
+    assert check_consistency(receipt) == []
     assert check_amounts(response["Blocks"]) == []

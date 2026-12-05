@@ -75,6 +75,26 @@ class TestCheckConsistency:
         items = (LineItem("牛乳", 280), LineItem("パン", 850))
         assert check_consistency(make_input(total=1130, items=items)) == []
 
+    def test_no_warning_when_items_plus_tax_match_total(self) -> None:
+        # Tax-exclusive prices: the receipt from 2026-12-05 (1,057 + 84 = 1,141)
+        items = (
+            LineItem("レジ袋", 3),
+            LineItem("鶏の黒酢あん弁当", 398),
+            LineItem("五ツ星トンカツ", 398),
+            LineItem("さば塩焼き", 258),
+        )
+        assert check_consistency(make_input(total=1141, tax=84, items=items)) == []
+
+    def test_no_warning_when_tax_is_included_in_items(self) -> None:
+        items = (LineItem("牛乳", 280), LineItem("パン", 850))
+        assert check_consistency(make_input(total=1130, tax=83, items=items)) == []
+
+    def test_warns_when_items_plus_tax_do_not_match_total(self) -> None:
+        items = (LineItem("牛乳", 280), LineItem("パン", 850))
+        [warning] = check_consistency(make_input(total=1300, tax=90, items=items))
+        assert "1,130 yen" in warning
+        assert "1,300 yen" in warning
+
     def test_warns_when_items_do_not_match_total(self) -> None:
         items = (LineItem("牛乳", 280), LineItem("パン", 850))
         [warning] = check_consistency(make_input(total=1200, items=items))
