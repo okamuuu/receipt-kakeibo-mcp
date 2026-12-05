@@ -57,13 +57,14 @@ infra/                AWS CDK（TypeScript）
   lib/kakeibo-tools.ts      Gateway に登録するツールのスキーマ
   lib/hello-gateway-stack.ts HelloGateway スタック（試し用）
 scripts/create-test-user.sh Cognito にユーザーを作る
+scripts/update-mcp-config.sh デプロイしたスタックに合わせて MCP の設定を書き換える
 docs/plan.md          計画、判断、つまずいたことの記録
 docs/learning/        学んだことの詳しい記録（MCP と Claude Code、Gateway で利用者を届ける仕組み）
 ```
 
 ## 開発
 
-必要なもの: [uv](https://docs.astral.sh/uv/)、Node.js 22 以上（CDK 用）、AWS CLI
+必要なもの: [uv](https://docs.astral.sh/uv/)、Node.js 22 以上（CDK 用）、AWS CLI、jq（`make deploy` で MCP の設定を書き換えるため）
 
 ```sh
 make install   # 依存をインストール
@@ -77,25 +78,30 @@ make help      # コマンドの一覧
 
 ## デプロイ
 
-`infra/` で実行します。スタックは 2 つあるので、名前を付けて指定します。
+リポジトリの直下で実行します。リージョンは `ap-northeast-1`（東京）に固定しています。AWS の認証が切れていると、`aws sso login` を促して止まります。
 
 ```sh
-cd infra
-npx cdk deploy ReceiptKakeibo
+make deploy                       # ReceiptKakeibo スタック
+make deploy STACK=HelloGateway    # 試し用のスタック
 ```
 
-出力の `GatewayUrl`、`ClientId`、`UserPoolId` を使って、ユーザーを作り、Claude Code に登録します。
+`ReceiptKakeibo` をデプロイすると、作り直すたびに変わる値に合わせて、Claude Code の MCP の設定も書き換えます（`scripts/update-mcp-config.sh`）。
+
+| 設定 | 書き換える内容 |
+|---|---|
+| `.mcp.json` の `receipt-kakeibo`（ローカルの MCP サーバー） | テーブル名とバケット名。`.mcp.json` がなければ `.mcp.json.example` からコピーする |
+| ユーザーの設定の `kakeibo-aws`（Gateway） | 消してから、新しい `GatewayUrl`、`ClientId`、`UserPoolId` で登録し直す |
+
+デプロイが終わると、次に実行するユーザー作成のコマンドが表示されます。
 
 ```sh
-# リポジトリの直下で。パスワードは画面に出さずに聞かれる
+# パスワードは画面に出さずに聞かれる。もう一度実行すると、パスワードだけ設定し直す
 EMAIL=<メールアドレス> STACK=ReceiptKakeibo scripts/create-test-user.sh
-
-claude mcp add-json kakeibo-gateway '{"type":"http","url":"<GatewayUrl>","oauth":{"clientId":"<ClientId>","callbackPort":8080,"authServerMetadataUrl":"https://cognito-idp.ap-northeast-1.amazonaws.com/<UserPoolId>/.well-known/openid-configuration","scopes":"openid email"}}'
 ```
 
-Claude Code で `/mcp` を開いて `kakeibo-gateway` を選ぶと、ブラウザで Cognito のログイン画面が開きます。
+Claude Code を起動し直し、`/mcp` を開いて `kakeibo-aws` を選ぶと、ブラウザで Cognito のログイン画面が開きます。
 
-後片付けは `npx cdk destroy ReceiptKakeibo` です。テーブル、ユーザープール、ロググループは `cdk destroy` で消えるようにしています（データも消えます）。
+後片付けは `make destroy` です（確認が出ます）。スタックが消えたら、使えなくなった Claude Code の MCP の登録（`kakeibo-aws`）も消します。テーブル、ユーザープール、ロググループは `cdk destroy` で消えるようにしています（データも消えます）。
 
 ## 主な判断
 
