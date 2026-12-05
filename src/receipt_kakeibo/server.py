@@ -181,6 +181,26 @@ def get_usage() -> dict[str, Any]:
     return _run(tools.get_usage, {})
 
 
+@mcp.tool()
+def get_upload_url(content_type: str = "image/jpeg") -> dict[str, Any]:
+    """Return a presigned POST for uploading one receipt image to S3.
+
+    Send it with curl: every entry of fields as a form field, then the image as the
+    last field named file. content_type is image/jpeg or image/png. The URL expires
+    after expires_in seconds. Pass key to read_receipt_image after the upload.
+    """
+    return _run(tools.get_upload_url, {"content_type": content_type})
+
+
+@mcp.tool()
+def read_receipt_image(key: str) -> dict[str, Any]:
+    """Read an uploaded receipt image with Textract. Nothing is saved.
+
+    Returns the values read and warnings about amounts that do not add up.
+    """
+    return _run(tools.read_receipt_image, {"key": key})
+
+
 if __name__ == "__main__":
     # Fail at startup, not on the first tool call, if the table name is missing
     service()

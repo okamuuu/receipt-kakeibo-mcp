@@ -7,8 +7,9 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from receipt_kakeibo import lambda_handler
+from receipt_kakeibo import lambda_handler, tools
 from receipt_kakeibo.dynamodb import receipts_table_definition, usage_table_definition
+from receipt_kakeibo.receipt_images import ReceiptImages
 from receipt_kakeibo.tools import build_service
 
 
@@ -85,6 +86,22 @@ def test_wrong_argument_type_is_returned_as_message() -> None:
 def test_failed_calls_are_counted() -> None:
     call("create_receipt", {**RECEIPT, "purchased_on": "not a date"})
     assert call("get_usage", {})["calls"] == 2
+
+
+def test_upload_url_is_under_the_signed_in_users_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    s3 = boto3.client("s3", region_name="ap-northeast-1")
+    textract = boto3.client("textract", region_name="ap-northeast-1")
+    images = ReceiptImages(s3=s3, textract=textract, bucket="images-test")
+    monkeypatch.setattr(tools, "_images", images)
+
+    upload = call("get_upload_url", {}, user="alice")
+    assert upload["key"].startswith("alice/")
+    assert upload["key"].endswith(".jpg")
+    assert upload["fields"]["key"] == upload["key"]
+
+    # bob cannot read alice's image
+    result = call("read_receipt_image", {"key": upload["key"]}, user="bob")
+    assert "image not found" in result["error"]
 
 
 def test_unknown_tool() -> None:

@@ -16,6 +16,7 @@ from receipt_kakeibo.dynamodb import DynamoDBReceiptRepository, DynamoDBUsageRep
 from receipt_kakeibo.errors import InvalidInput
 from receipt_kakeibo.models import LineItem, Receipt, ReceiptInput
 from receipt_kakeibo.quota import Limits
+from receipt_kakeibo.receipt_images import ReceiptImages, images_from_env
 from receipt_kakeibo.repository import ReceiptQuery
 from receipt_kakeibo.service import Caller, ReceiptService
 
@@ -49,6 +50,46 @@ def service_from_env() -> ReceiptService:
         receipts_table=resource.Table(os.environ[ENV_RECEIPTS_TABLE]),
         usage_table=resource.Table(os.environ[ENV_USAGE_TABLE]),
     )
+
+
+_images: ReceiptImages | None = None
+
+
+def images() -> ReceiptImages:
+    """Created on first use, so the tools that do not use images need no bucket.
+
+    Tests replace _images with one built on fake clients.
+    """
+    global _images
+    if _images is None:
+        _images = images_from_env()
+    return _images
+
+
+def get_upload_url(svc: ReceiptService, caller: Caller, args: dict[str, Any]) -> dict[str, Any]:
+    upload = images().upload_url(caller, args.get("content_type", "image/jpeg"))
+    return {
+        "url": upload.url,
+        "fields": upload.fields,
+        "key": upload.key,
+        "expires_in": upload.expires_in,
+    }
+
+
+def read_receipt_image(svc: ReceiptService, caller: Caller, args: dict[str, Any]) -> dict[str, Any]:
+    read = images().read(caller, _str(args, "key"))
+    data = read.receipt
+    return {
+        "receipt": {
+            "store": data.store,
+            "purchased_on": data.purchased_on.isoformat(),
+            "purchased_at_time": _time_to_str(data.purchased_at_time),
+            "total": data.total,
+            "tax": data.tax,
+            "items": _items_to_list(data.items),
+        },
+        "warnings": read.warnings,
+    }
 
 
 def create_receipt(svc: ReceiptService, caller: Caller, args: dict[str, Any]) -> dict[str, Any]:
@@ -141,6 +182,8 @@ TOOLS: dict[str, Tool] = {
     "list_receipts": list_receipts,
     "summarize_spending": summarize_spending,
     "get_usage": get_usage,
+    "get_upload_url": get_upload_url,
+    "read_receipt_image": read_receipt_image,
 }
 
 
@@ -195,11 +238,7 @@ def _receipt_to_dict(receipt: Receipt) -> dict[str, Any]:
         "receipt_id": receipt.receipt_id,
         "store": receipt.store,
         "purchased_on": receipt.purchased_on.isoformat(),
-        "purchased_at_time": (
-            None
-            if receipt.purchased_at_time is None
-            else receipt.purchased_at_time.isoformat(timespec="minutes")
-        ),
+        "purchased_at_time": _time_to_str(receipt.purchased_at_time),
         "total": receipt.total,
         "tax": receipt.tax,
         "created_at": receipt.created_at.isoformat(),
@@ -208,5 +247,12 @@ def _receipt_to_dict(receipt: Receipt) -> dict[str, Any]:
 
 
 def _receipt_with_items(receipt: Receipt) -> dict[str, Any]:
-    items = [{"name": i.name, "amount": i.amount, "quantity": i.quantity} for i in receipt.items]
-    return {**_receipt_to_dict(receipt), "items": items}
+    return {**_receipt_to_dict(receipt), "items": _items_to_list(receipt.items)}
+
+
+def _items_to_list(items: tuple[LineItem, ...]) -> list[dict[str, Any]]:
+    return [{"name": i.name, "amount": i.amount, "quantity": i.quantity} for i in items]
+
+
+def _time_to_str(value: time | None) -> str | None:
+    return None if value is None else value.isoformat(timespec="minutes")

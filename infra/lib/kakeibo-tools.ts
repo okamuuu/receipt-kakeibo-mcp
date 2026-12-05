@@ -113,4 +113,26 @@ export const KAKEIBO_TOOLS: agentcore.ToolDefinition[] = [
       'calls includes this call. A limit of null means no limit.',
     inputSchema: NO_ARGS,
   },
+  {
+    name: 'get_upload_url',
+    description:
+      'Return a presigned POST for uploading one receipt image to S3. Send it with curl: every entry ' +
+      'of fields as a form field, then the image as the last field named file. The URL expires after ' +
+      'expires_in seconds. Pass key to read_receipt_image after the upload.',
+    inputSchema: {
+      type: T.OBJECT,
+      properties: { content_type: string('image/jpeg or image/png. Defaults to image/jpeg') },
+    },
+  },
+  {
+    name: 'read_receipt_image',
+    description:
+      'Read an uploaded receipt image with Textract. Nothing is saved. ' +
+      'Returns the values read and warnings about amounts that do not add up.',
+    inputSchema: {
+      type: T.OBJECT,
+      properties: { key: string('key from get_upload_url') },
+      required: ['key'],
+    },
+  },
 ];

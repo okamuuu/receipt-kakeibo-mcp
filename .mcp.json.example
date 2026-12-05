@@ -6,7 +6,8 @@
       "env": {
         "AWS_REGION": "ap-northeast-1",
         "RECEIPT_KAKEIBO_RECEIPTS_TABLE": "<ReceiptsTableName>",
-        "RECEIPT_KAKEIBO_USAGE_TABLE": "<UsageTableName>"
+        "RECEIPT_KAKEIBO_USAGE_TABLE": "<UsageTableName>",
+        "RECEIPT_KAKEIBO_IMAGES_BUCKET": "<ImagesBucketName>"
       }
     }
   }
